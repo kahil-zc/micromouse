@@ -90,4 +90,21 @@ because of them are listed in section 5.
 
 ## 5. Review findings and fixes
 
-(filled in below)
+The first round of 10 review agents was cut off by a usage limit; only the "fidelity to 14"
+review finished. The other 9 were run again in a fresh container.
+
+**Fidelity to 14** (agent 4): settings are identical except `ARC_MIN_MARGIN_MM` 6→3 and
+`ARC_TARGET_MARGIN_MM` 9→6 (both intended), plus map/plumbing defines. The driving section is
+byte-identical except `prepareArc`, `executeTurn` and the new `uTurn`. It confirmed that the
+spin direction, the shift signs and the dead-end sequence match 14. Findings, and what was done:
+
+| Finding | Done |
+|---|---|
+| `uTurn` decided "dead end" from the raw front reading. After a stall the robot can be up to 90 mm short of the decision point, where the cell's front wall reads over 187 mm. It would then drive up to the wall and spin into it. | Fixed: dead end = `f + carryMm` < threshold, and the front is checked again on the centre before spinning. |
+| The 12° tilt of the forward shift swings a rear corner 64.9 mm out on the other side (14's reverse shuffle swings a front corner 58.2 mm). | Fixed: forward shift only if that side has ≥ 64.9 + 3 mm; otherwise 14's shuffle. |
+| A blocked turn counts as a failed move, so 3 in a row stop the run. | Kept on purpose: it stops a robot that keeps reading a side as open and then blocked. |
+| `finishAtHome` backs into the wall twice (`squareOnBackWall`, then `startAlignment`). | Kept: harmless. |
+| A 3 mm arc margin is about the size of the side ToF's noise. | Kept: this was requested ("just turn"). Set `ARC_MIN_MARGIN_MM` back to 6 for 14's caution. |
+| `printGeometryCheck()` was dropped. | Kept: it only printed, and flash is nearly full. |
+
+After the fixes: 30,450 B flash, and the simulator passes again.
