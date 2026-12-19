@@ -982,7 +982,9 @@ void settleAtDecisionPoint() {
 bool uTurn() {
   float l, f, r;
   averageAll(l, f, r);
-  bool deadEnd = f < FRONT_WALL_THRESHOLD_MM;
+  // A wall in this cell, judged as if from the decision point (after a stall the robot can be
+  // well short of it, where this cell's front wall reads further than the threshold).
+  bool deadEnd = f + carryMm < FRONT_WALL_THRESHOLD_MM;
   bool hasL = l < WALL_THRESHOLD_MM, hasR = r < WALL_THRESHOLD_MM;
   float leftRoom = l + HALF_WIDTH_MM, rightRoom = r + HALF_WIDTH_MM;  // axle -> wall
   float width = (hasL && hasR) ? l + r + ROBOT_WIDTH_MM : 2 * HALF_CORRIDOR_MM;
@@ -1006,7 +1008,10 @@ bool uTurn() {
     float mm = constrain(shiftLeft, -MAX_SHIFT_MM, MAX_SHIFT_MM);
     float diag = fabs(mm) / sin(SHIFT_ANGLE_DEG * DEG_TO_RAD);
     float fwd = diag * cos(SHIFT_ANGLE_DEG * DEG_TO_RAD);
-    if (fwd <= ahead + 5) {
+    // Pointing the nose one way swings a rear corner the other way, this far from the axle.
+    float tiltReach = HALF_WIDTH_MM * cos(SHIFT_ANGLE_DEG * DEG_TO_RAD) + AXLE_TO_REAR_MM * sin(SHIFT_ANGLE_DEG * DEG_TO_RAD);
+    float rearRoom = (mm > 0) ? rightRoom : leftRoom;
+    if (fwd <= ahead + 5 && rearRoom >= tiltReach + SAFETY_MM) {
       Serial.print(F("Shift sideways on the way, mm: ")); Serial.println(mm);
       float base = targetHeading;
       spinTurn(mm > 0 ? SHIFT_ANGLE_DEG : -SHIFT_ANGLE_DEG);  // point the nose at the side we want
@@ -1018,8 +1023,12 @@ bool uTurn() {
       shiftSideways(mm, U_TURN_FRONT_GAP_MM);
     }
   }
+  if (!deadEnd) {
+    if (fabs(ahead) > 5 && !(backToWall && ahead < 0)) driveStraight(ahead, 90, false, false, NAN);
+    sense();
+    deadEnd = tofF < FRONT_WALL_THRESHOLD_MM;  // on the centre after all a wall in this cell: treat as a dead end
+  }
   if (deadEnd) alignToFrontWall(U_TURN_FRONT_GAP_MM);
-  else if (fabs(ahead) > 5 && !(backToWall && ahead < 0)) driveStraight(ahead, 90, false, false, NAN);
 
   Serial.println(cw ? F("Spin CW") : F("Spin CCW"));
   odoMm = 0;
